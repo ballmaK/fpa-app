@@ -1,0 +1,162 @@
+{
+  "name": "功能点分析智能体",
+  "description": "基于IFPUG标准的功能点分析工作流",
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "data": {
+        "title": "开始",
+        "type": "start"
+      }
+    },
+    {
+      "id": "requirement_parse",
+      "type": "llm",
+      "data": {
+        "title": "需求解析",
+        "type": "llm",
+        "model": "gpt-4",
+        "prompt": "REQUIREMENT_PARSE_PROMPT",
+        "inputs": {
+          "requirement_document": "{{#start.requirement_document#}}"
+        }
+      }
+    },
+    {
+      "id": "function_point_identify",
+      "type": "llm",
+      "data": {
+        "title": "功能点识别",
+        "type": "llm",
+        "model": "gpt-4",
+        "prompt": "FUNCTION_POINT_IDENTIFY_PROMPT",
+        "inputs": {
+          "function_description": "{{#requirement_parse.functions#}}"
+        }
+      }
+    },
+    {
+      "id": "complexity_evaluate",
+      "type": "code",
+      "data": {
+        "title": "复杂度评估",
+        "type": "code",
+        "code": "from src.workflow.complexity_evaluation_node import process_complexity_evaluation\n\n# 输入：迭代部分（功能点解析结果处理）的输出，格式 { \"output\": [ [ {...}, ... ], ... ] }\nresult = process_complexity_evaluation(iteration_output)\nfunction_points = result[\"function_points\"]\nufp = result[\"ufp\"]\nerrors = result.get(\"errors\", [])",
+        "inputs": {
+          "iteration_output": "{{#功能点解析结果处理.output#}}"
+        }
+      }
+    },
+    {
+      "id": "ufp_calculate",
+      "type": "code",
+      "data": {
+        "title": "UFP计算",
+        "type": "code",
+        "code": "from src.fpa_core.function_point import FunctionPointCalculator\n\ncalculator = FunctionPointCalculator()\nufp = calculator.calculate_ufp(function_points)",
+        "inputs": {
+          "function_points": "{{#complexity_evaluate.function_points#}}"
+        }
+      }
+    },
+    {
+      "id": "gsc_assessment",
+      "type": "llm",
+      "data": {
+        "title": "GSC评估",
+        "type": "llm",
+        "model": "gpt-4",
+        "prompt": "GSC_ASSESSMENT_PROMPT",
+        "inputs": {
+          "project_info": "{{#start.project_info#}}"
+        }
+      }
+    },
+    {
+      "id": "tcf_calculate",
+      "type": "code",
+      "data": {
+        "title": "TCF计算",
+        "type": "code",
+        "code": "from src.fpa_core.function_point import FunctionPointCalculator\nfrom src.models.fpa_models import GSCAssessment\n\ncalculator = FunctionPointCalculator()\ntcf = calculator.calculate_tcf(gsc_assessment)",
+        "inputs": {
+          "gsc_assessment": "{{#gsc_assessment.gsc_assessment#}}"
+        }
+      }
+    },
+    {
+      "id": "effort_calculate",
+      "type": "code",
+      "data": {
+        "title": "工作量计算",
+        "type": "code",
+        "code": "from src.fpa_core.function_point import FunctionPointCalculator\n\ncalculator = FunctionPointCalculator()\nafp = calculator.calculate_afp(ufp, tcf)\neffort = calculator.calculate_effort(afp, productivity_rate)",
+        "inputs": {
+          "ufp": "{{#ufp_calculate.ufp#}}",
+          "tcf": "{{#tcf_calculate.tcf#}}",
+          "productivity_rate": "{{#start.productivity_rate#}}"
+        }
+      }
+    },
+    {
+      "id": "report_generation",
+      "type": "llm",
+      "data": {
+        "title": "报告生成",
+        "type": "llm",
+        "model": "gpt-4",
+        "prompt": "REPORT_GENERATION_PROMPT",
+        "inputs": {
+          "analysis_result": "{{#effort_calculate.analysis_result#}}"
+        }
+      }
+    },
+    {
+      "id": "end",
+      "type": "end",
+      "data": {
+        "title": "结束",
+        "type": "end"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "start",
+      "target": "requirement_parse"
+    },
+    {
+      "source": "requirement_parse",
+      "target": "function_point_identify"
+    },
+    {
+      "source": "function_point_identify",
+      "target": "complexity_evaluate"
+    },
+    {
+      "source": "complexity_evaluate",
+      "target": "ufp_calculate"
+    },
+    {
+      "source": "ufp_calculate",
+      "target": "gsc_assessment"
+    },
+    {
+      "source": "gsc_assessment",
+      "target": "tcf_calculate"
+    },
+    {
+      "source": "tcf_calculate",
+      "target": "effort_calculate"
+    },
+    {
+      "source": "effort_calculate",
+      "target": "report_generation"
+    },
+    {
+      "source": "report_generation",
+      "target": "end"
+    }
+  ]
+}
